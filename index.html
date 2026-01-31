@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>Teachable Machine Image Model</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+<style>
+body {
+    font-family: sans-serif;
+    text-align: center;
+}
+#status {
+    font-size: 20px;
+    margin: 10px;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<div>Teachable Machine Image Model</div>
+<div id="status">📷 กำลังขออนุญาตกล้อง...</div>
+<div id="webcam-container"></div>
+<div id="label-container"></div>
+
+<script>
+const URL = "./my_model/";
+
+let model, webcam, labelContainer, maxPredictions;
+
+async function init() {
+    const status = document.getElementById("status");
+
+    try {
+        const modelURL = URL + "model.json";
+        const metadataURL = URL + "metadata.json";
+
+        // โหลดโมเดล
+        model = await tmImage.load(modelURL, metadataURL);
+        maxPredictions = model.getTotalClasses();
+
+        // เปิดกล้องอัตโนมัติ
+        webcam = new tmImage.Webcam(200, 200, true);
+        await webcam.setup({ facingMode: "user" }); // ขอ permission
+        await webcam.play();
+
+        document.getElementById("webcam-container")
+            .appendChild(webcam.canvas);
+
+        labelContainer = document.getElementById("label-container");
+        labelContainer.innerHTML = "";
+        for (let i = 0; i < maxPredictions; i++) {
+            labelContainer.appendChild(document.createElement("div"));
+        }
+
+        status.innerText = "✅ กำลังตรวจจับ...";
+        window.requestAnimationFrame(loop);
+
+    } catch (err) {
+        status.innerText = "❌ กรุณาอนุญาตกล้อง";
+        console.error(err);
+    }
+}
+
+async function loop() {
+    webcam.update();
+    await predict();
+    requestAnimationFrame(loop);
+}
+
+async function predict() {
+    const prediction = await model.predict(webcam.canvas);
+
+    for (let i = 0; i < maxPredictions; i++) {
+        labelContainer.childNodes[i].innerHTML =
+            `${prediction[i].className}: ${(prediction[i].probability * 100).toFixed(1)}%`;
+    }
+}
+
+// 🔥 เข้าเว็บ = เริ่มทันที
+window.addEventListener("DOMContentLoaded", init);
+</script>
+
+</body>
+</html>
